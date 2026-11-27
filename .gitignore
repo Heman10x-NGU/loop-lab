@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+# third-party papers and code are read locally, not redistributed
+refs/
+results/smoke/
+results/*.log

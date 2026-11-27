@@ -1,0 +1,16 @@
+model on cuda:0 as torch.float32
+=== stage ppl
+Xet Storage is enabled for this repo, but the 'hf_xet' package is not installed. Falling back to regular HTTP download. For better performance, install the package with: `pip install huggingface_hub[hf_xet]` or `pip install hf_xet`
+Xet Storage is enabled for this repo, but the 'hf_xet' package is not installed. Falling back to regular HTTP download. For better performance, install the package with: `pip install huggingface_hub[hf_xet]` or `pip install hf_xet`
+Xet Storage is enabled for this repo, but the 'hf_xet' package is not installed. Falling back to regular HTTP download. For better performance, install the package with: `pip install huggingface_hub[hf_xet]` or `pip install hf_xet`
+Generating test split:   0%|          | 0/4358 [00:00<?, ? examples/s]Generating test split: 100%|██████████| 4358/4358 [00:00<00:00, 274906.03 examples/s]
+Generating train split:   0%|          | 0/36718 [00:00<?, ? examples/s]Generating train split: 100%|██████████| 36718/36718 [00:00<00:00, 1161191.11 examples/s]
+Generating validation split:   0%|          | 0/3760 [00:00<?, ? examples/s]Generating validation split: 100%|██████████| 3760/3760 [00:00<00:00, 1865237.50 examples/s]
+Token indices sequence length is longer than the specified maximum sequence length for this model (298938 > 131072). Running this sequence through the model will result in indexing errors
+[ppl] baseline                     ppl 21.110   d(nats/token) +0.0000 [+0.0000,+0.0000]   better on 0/400 windows
+[ppl] euler__a0.5_k2__L12-15       ppl 21.213   d(nats/token) +0.0049 [+0.0038,+0.0059]   better on 133/400 windows
+[ppl] heavy__beta0.5__L12-15       ppl 21.391   d(nats/token) +0.0132 [+0.0120,+0.0145]   better on 46/400 windows
+[ppl] euler__a1.0_k2__L12-15       ppl 24.653   d(nats/token) +0.1552 [+0.1507,+0.1596]   better on 0/400 windows
+[ppl] scale__a0.5__L12-15          ppl 22.200   d(nats/token) +0.0503 [+0.0478,+0.0528]   better on 12/400 windows
+[ppl] scale__a0.6__L12-15          ppl 21.726   d(nats/token) +0.0288 [+0.0268,+0.0308]   better on 31/400 windows
+[ppl] scale__a0.7__L12-15          ppl 21.401   d(nats/token) +0.0137 [+0.0122,+0.0152]   better on 60/400 windows
