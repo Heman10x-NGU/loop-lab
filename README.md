@@ -166,7 +166,6 @@ To add an intervention, add a branch to `_wrap` in [`looplab/core.py`](looplab/c
 
 ## Next
 
-- **Sleep for a frozen model:** use the extra passes to improve the model's memory of what it has read, not its next guess. Design in [`designs/sleep-retrofit.md`](designs/sleep-retrofit.md).
 - Layer atlas: the loop and the step-size change at every position in the stack (running).
 - The same five checks on Qwen3-1.7B and 4B, where the paper reports its larger gains.
 - A generation task with exact-match grading.
