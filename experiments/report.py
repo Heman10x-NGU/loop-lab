@@ -213,7 +213,8 @@ def figures(summary):
     p = DIR / "ppl.json"
     if p.exists():
         ppl = json.loads(p.read_text())
-        pts = sorted((float(k.split("__a")[1].split("__")[0]), v) for k, v in ppl.items() if k.startswith("scale"))
+        pts = sorted(((float(k.split("__a")[1].split("__")[0]), v) for k, v in ppl.items()
+                      if k.startswith("scale") and k.endswith("L12-15")), key=lambda p: p[0])
         fig, ax = plt.subplots(figsize=(7.8, 4.2))
         x = [a for a, _ in pts] + [1.0]
         y = [100 * v["delta_nats"] for _, v in pts] + [0.0]

@@ -27,7 +27,7 @@ That is 4 extra layer calls on top of 28. The claim is that accuracy goes up wit
 | 3 | Is it noise, or just a change in output confidence? | **No.** A random change of the same size does nothing, the opposite of the loop hurts, and rescaling the output logits (temperature) changes nothing. |
 | 4 | Does it survive a better-posed question? | **No.** With the options listed and a one-letter answer, the baseline jumps from 65% to 81%, and the loop adds +0.20 [−0.76, +1.13]. The step-size shrink now *hurts*. |
 | 5 | Is the model a better language model? | **No.** On plain prose the loop makes it slightly worse (perplexity 21.11 → 21.21). |
-| 6 | Where can you loop at all? | Layers 1–26 barely change their answer when asked twice (8–29% of the step). Layers 0 and 27 change it by 89% and 624%. |
+| 6 | Where can you loop at all? | Anywhere except the two ends. Looping a window that touches layer 0 or layer 27 loses 23–27 points. The best window is 7–10 (+3.16), not the 12–15 everyone uses, and it fails checks 4 and 5 the same way. |
 
 **In plain words:** on this model the loop is real but narrow. It moves the score when answers are graded as free text, where a free step-size change moves it by a similar amount. It does not show up when the question is asked properly, and it does not make the model better at language in general. Listing the options in the prompt is worth about eight times more than the loop.
 
@@ -136,10 +136,16 @@ WikiText-2 test, 400 windows of 256 tokens. Lower is better.
 | Baseline | 21.11 | | |
 | Damped loop | 21.21 | +0.0049 [+0.0038, +0.0059] | 133 / 400 |
 | Heavy-ball loop | 21.39 | +0.0132 [+0.0120, +0.0145] | 46 / 400 |
+| Random change, same size as the loop's (2 seeds) | 21.23 | +0.0055, +0.0055 | 96, 100 / 400 |
+| Step × 0.9 | 21.11 | −0.0001 [−0.0006, +0.0004] | 208 / 400 |
+| Step × 0.8 | 21.20 | +0.0043 [+0.0033, +0.0053] | 131 / 400 |
 | Step × 0.7 | 21.40 | +0.0137 [+0.0122, +0.0152] | 60 / 400 |
+| Step × 1.1 | 21.20 | +0.0043 [+0.0038, +0.0049] | 78 / 400 |
 | Naive loop (run twice, full steps) | 24.65 | +0.1552 [+0.1507, +0.1596] | 0 / 400 |
 
-The paper reports slightly improved perplexity on 4B models. On 0.6B it gets slightly worse.
+![Perplexity](figures/perplexity.png)
+
+The paper reports slightly improved perplexity on 4B models. On 0.6B it gets slightly worse, by about as much as a random change of the same size. Plain prose is predicted best at the step size the model was trained with.
 
 ## 5. What each layer does when you ask it twice
 
@@ -152,6 +158,37 @@ For every layer: how big is the loop's change compared with the layer's own step
 - At layers 12–15 the loop behaves like a step of about 0.93–0.96 plus a small sideways move.
 
 This costs one forward pass and needs no labels. It is a cheap map of where a model can be looped.
+
+## 6. Every window of four layers
+
+The loop and the free step-size change, at each of the 25 positions in the stack, on text-scored ARC.
+
+![Layer atlas](figures/layer_atlas.png)
+
+| Window | Damped loop | Step × 0.7, no loop |
+|---|---:|---:|
+| 0–3 | **−27.40** | −2.85 |
+| 4–7 | +1.32 | +1.44 |
+| **7–10** | **+3.16** [+2.23, +4.09] | +1.78 |
+| 8–11 | +2.76 | +2.20 |
+| 10–13 | +1.78 | **+2.73** [+1.78, +3.69] |
+| 12–15 (the tweet) | +1.86 | +1.32 |
+| 16–19 | +0.87 | +0.25 |
+| 20–23 | +0.87 | −1.04 |
+| 24–27 | **−23.08** | −0.96 |
+
+- **The ends are off limits.** This matches the probe in section 5: the two layers that disagree with themselves most are the two whose windows collapse.
+- **The middle is broad.** The loop is positive at 22 of the 23 windows that avoid the ends. The usual 12–15 is not the best one.
+- **The two interventions part ways in the upper half.** From layer 14 up, the step-size change does nothing or hurts while the loop keeps a small gain.
+
+The best window was picked from 25, so it needs its own check. Layers 7–10, which give +3.16 on text-scored ARC (+2.96 and +3.36 on the two halves of the questions):
+
+| Check on the best window (7–10) | Result |
+|---|---:|
+| Single-token answers, pooled | −0.76 [−1.75, +0.20] |
+| Plain prose, perplexity | 21.11 → 21.56 |
+
+Same pattern as 12–15, and stronger: the window with the largest gain on text-scored answers is the one that costs the most on plain prose.
 
 ## What is and is not established
 
@@ -171,6 +208,7 @@ pip install -r requirements.txt
 python experiments/run.py smoke                  # 1 minute, 60 questions
 python experiments/run.py reproduce controls decomp  # the tweet, then loop versus step size versus noise
 python experiments/run.py temp letters ppl probe # the four checks above
+python experiments/run.py layers letters_best ppl_best  # every window of four layers, then the best one re-checked
 python experiments/report.py                     # tables, results/*/summary.json, figures/
 ```
 
@@ -180,7 +218,6 @@ To add an intervention, add a branch to `_wrap` in [`looplab/core.py`](looplab/c
 
 ## Next
 
-- Layer atlas: the loop and the step-size change at every position in the stack (running).
 - The same five checks on Qwen3-1.7B and 4B, where the paper reports its larger gains.
 - A generation task with exact-match grading.
 - Non-language transformers (ViT, Whisper), which nobody has published.

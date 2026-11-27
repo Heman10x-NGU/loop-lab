@@ -81,6 +81,37 @@ def letters(r):
         r.arm(WINDOW, {"kind": "noise", "seed": seed}, "null")
 
 
+BEST = [7, 8, 9, 10]  # the best loop window in the sweep on text-scored ARC
+
+
+def letters_best(r):
+    # Does the best window from the sweep survive single-token answers?
+    r.arm(BEST, DAMPED, "window4")
+    r.arm([10, 11, 12, 13], {"kind": "scale", "a": 0.7}, "window4_scale")
+
+
+def ppl_best(model, tok):
+    import numpy as np
+
+    from looplab.core import RESULTS, arm_name, intervene, token_nll, wikitext_windows
+
+    windows = wikitext_windows(tok)
+    path = RESULTS / TAG / "ppl.json"
+    out = json.loads(path.read_text())
+    base = token_nll(model, windows).mean(1)
+    rng = np.random.default_rng(0)
+    for layers_, spec in [(BEST, DAMPED), ([10, 11, 12, 13], {"kind": "scale", "a": 0.7})]:
+        with intervene(model, layers_, spec):
+            nll = token_nll(model, windows).mean(1)
+        boot = (nll - base)[rng.integers(0, len(nll), size=(5000, len(nll)))].mean(1)
+        name = arm_name(layers_, spec)
+        out[name] = {"ppl": float(np.exp(nll.mean())), "delta_nats": float((nll - base).mean()),
+                     "ci95_nats": [float(x) for x in np.quantile(boot, [0.025, 0.975])],
+                     "windows_better": int((nll < base).sum()), "windows": len(nll)}
+        print(f"[ppl] {name:<28} ppl {out[name]['ppl']:.3f}   d(nats/token) {out[name]['delta_nats']:+.4f}", flush=True)
+        path.write_text(json.dumps(out, indent=1))
+
+
 def layers(r):
     for start in range(0, N_LAYERS - 3):            # sliding window of 4: loop vs free step-size change
         w = list(range(start, start + 4))
@@ -133,7 +164,7 @@ def ppl(model, tok):
 
 
 STAGES = {"reproduce": reproduce, "controls": controls, "temp": temp, "finer": finer, "decomp": decomp,
-          "letters": letters, "layers": layers, "layers1": layers1, "probe": probe}
+          "letters": letters, "letters_best": letters_best, "layers": layers, "layers1": layers1, "probe": probe}
 
 
 def main():
@@ -155,7 +186,11 @@ def main():
             print("=== stage ppl", flush=True)
             ppl(model, tok)
             continue
-        style = "letters" if name == "letters" else "text"
+        if name == "ppl_best":
+            print("=== stage ppl_best", flush=True)
+            ppl_best(model, tok)
+            continue
+        style = "letters" if name.startswith("letters") else "text"
         if style not in runners:
             tasks = [load_arc(tok, "ARC-Easy", style=style), load_arc(tok, "ARC-Challenge", style=style)]
             runners[style] = Runner(model, tok, tasks, TAG)
