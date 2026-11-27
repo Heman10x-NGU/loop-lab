@@ -68,6 +68,17 @@ The response to step size is smooth and one-directional: smaller steps help this
 
 This also explains why the heavy-ball variant does nothing: its two calls add up to a total step of 1.25, and steps above 1.0 hurt.
 
+### Two calls, other step sizes
+
+Someone in the original thread asked whether half-steps of 0.55 or 0.6 would do better than 0.5. They do worse. Two steps of size `a` each, at layers 12–15:
+
+| a | 0.3 | 0.4 | 0.45 | **0.5** | 0.55 | 0.6 | 0.7 | 0.85 | 1.0 (naive loop) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| ARC-Easy acc | +1.18 | +1.68 | +1.68 | **+1.85** | +1.26 | +0.93 | −0.17 | −1.01 | −2.61 |
+| ARC-Challenge acc | +0.77 | +1.79 | +1.62 | **+1.88** | +0.94 | +0.94 | +0.26 | −0.68 | −1.54 |
+
+Anything from 0.4 to 0.5 is the same within noise. Past 0.5 the total step exceeds what the model was trained with and the score falls.
+
 ### The loop is not just a smaller step
 
 The loop's change to a layer's output can be split into the part that only rescales the layer's own step and the part that points in a new direction. Applying each part alone:
@@ -155,6 +166,7 @@ To add an intervention, add a branch to `_wrap` in [`looplab/core.py`](looplab/c
 
 ## Next
 
+- **Sleep for a frozen model:** use the extra passes to improve the model's memory of what it has read, not its next guess. Design in [`designs/sleep-retrofit.md`](designs/sleep-retrofit.md).
 - Layer atlas: the loop and the step-size change at every position in the stack (running).
 - The same five checks on Qwen3-1.7B and 4B, where the paper reports its larger gains.
 - A generation task with exact-match grading.
