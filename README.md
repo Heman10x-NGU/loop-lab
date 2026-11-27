@@ -23,13 +23,13 @@ That is 4 extra layer calls on top of 28. The claim is that accuracy goes up wit
 | # | Question | Answer |
 |---|---|---|
 | 1 | Does the result reproduce? | **Yes.** +1.85 points on ARC-Easy here, +1.77 in the original run. |
-| 2 | Is the loop needed? | **Mostly no.** Shrinking the same four layers' step to 0.7×, with one call and zero extra compute, gives +1.32 points pooled against the loop's +1.86, and all of the length-normalised gain. |
+| 2 | Is the loop needed to get a gain this size? | **No.** Shrinking the same four layers' step to 0.7×, with one call and zero extra compute, gives +1.32 points pooled against the loop's +1.86, and all of the length-normalised gain. It gets there by a different route: only about a quarter of the loop's own gain comes from rescaling the step. |
 | 3 | Is it just a change in output confidence? | **No.** Rescaling the output logits (temperature) changes nothing. |
 | 4 | Does it survive a better-posed question? | **No.** With the options listed and a one-letter answer, the baseline jumps from 65% to 81%, and the loop adds +0.20 [−0.76, +1.13]. The step-size shrink now *hurts*. |
 | 5 | Is the model a better language model? | **No.** On plain prose the loop makes it slightly worse (perplexity 21.11 → 21.21). |
 | 6 | Where can you loop at all? | Layers 1–26 barely change their answer when asked twice (8–29% of the step). Layers 0 and 27 change it by 89% and 624%. |
 
-**In plain words:** on this model the loop is real but narrow. It moves the score when answers are graded as free text, where a free step-size change does most of the same thing. It does not show up when the question is asked properly, and it does not make the model better at language in general. Listing the options in the prompt is worth about eight times more than the loop.
+**In plain words:** on this model the loop is real but narrow. It moves the score when answers are graded as free text, where a free step-size change moves it by a similar amount. It does not show up when the question is asked properly, and it does not make the model better at language in general. Listing the options in the prompt is worth about eight times more than the loop.
 
 All numbers are changes against the unmodified model on the same questions, with 95% paired bootstrap intervals. "Pooled" means ARC-Easy and ARC-Challenge together, 3,548 questions.
 
@@ -67,6 +67,19 @@ The damped loop's gain is statistically solid on raw accuracy: on ARC-Easy it fi
 The response to step size is smooth and one-directional: smaller steps help this benchmark, larger steps hurt it. Head to head on the same questions, the loop beats step × 0.7 by +0.55 points on ARC-Easy (p = 0.29) and +0.51 on ARC-Challenge (p = 0.53). That difference is not distinguishable from zero with 3,548 questions.
 
 This also explains why the heavy-ball variant does nothing: its two calls add up to a total step of 1.25, and steps above 1.0 hurt.
+
+### The loop is not just a smaller step
+
+The loop's change to a layer's output can be split into the part that only rescales the layer's own step and the part that points in a new direction. Applying each part alone:
+
+| Applied at layers 12–15 | ARC-Easy acc | ARC-Challenge acc |
+|---|---:|---:|
+| Whole loop | +1.85 | +1.88 |
+| Only the rescaling part (equivalent to a step of about 0.94) | +0.42 | +0.34 |
+| Only the new-direction part | +1.43 | +0.94 |
+| Step × 0.95, no loop | +0.46 | +0.85 |
+
+So two different cheap changes to the same four layers each raise this score: a large shrink of the step, and the loop's small sideways correction. The loop is the gentler of the two. It disturbs plain-prose prediction a third as much as step × 0.7 (section 4) and does no damage on single-token answers, where the shrink does (section 3).
 
 ## 3. Ask the question properly and the gain is gone
 
@@ -131,7 +144,7 @@ pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124
 pip install -r requirements.txt
 
 python experiments/run.py smoke                  # 1 minute, 60 questions
-python experiments/run.py reproduce controls     # the tweet, then loop versus step size versus noise
+python experiments/run.py reproduce controls decomp  # the tweet, then loop versus step size versus noise
 python experiments/run.py temp letters ppl probe # the four checks above
 python experiments/report.py                     # tables, results/*/summary.json, figures/
 ```
