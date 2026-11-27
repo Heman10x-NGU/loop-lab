@@ -24,7 +24,7 @@ That is 4 extra layer calls on top of 28. The claim is that accuracy goes up wit
 |---|---|---|
 | 1 | Does the result reproduce? | **Yes.** +1.85 points on ARC-Easy here, +1.77 in the original run. |
 | 2 | Is the loop needed to get a gain this size? | **No.** Shrinking the same four layers' step to 0.7×, with one call and zero extra compute, gives +1.32 points pooled against the loop's +1.86, and all of the length-normalised gain. It gets there by a different route: only about a quarter of the loop's own gain comes from rescaling the step. |
-| 3 | Is it just a change in output confidence? | **No.** Rescaling the output logits (temperature) changes nothing. |
+| 3 | Is it noise, or just a change in output confidence? | **No.** A random change of the same size does nothing, the opposite of the loop hurts, and rescaling the output logits (temperature) changes nothing. |
 | 4 | Does it survive a better-posed question? | **No.** With the options listed and a one-letter answer, the baseline jumps from 65% to 81%, and the loop adds +0.20 [−0.76, +1.13]. The step-size shrink now *hurts*. |
 | 5 | Is the model a better language model? | **No.** On plain prose the loop makes it slightly worse (perplexity 21.11 → 21.21). |
 | 6 | Where can you loop at all? | Layers 1–26 barely change their answer when asked twice (8–29% of the step). Layers 0 and 27 change it by 89% and 624%. |
@@ -78,6 +78,20 @@ Someone in the original thread asked whether half-steps of 0.55 or 0.6 would do 
 | ARC-Challenge acc | +0.77 | +1.79 | +1.62 | **+1.88** | +0.94 | +0.94 | +0.26 | −0.68 | −1.54 |
 
 Anything from 0.4 to 0.5 is the same within noise. Past 0.5 the total step exceeds what the model was trained with and the score falls.
+
+### The loop's direction is meaningful, and noise of the same size does nothing
+
+Take what the loop changes at each layer and apply `g` times it. `g = 0` is the unmodified model, `g = 1` is the loop, negative `g` is the opposite of the loop.
+
+![Dose-response along the loop direction](figures/dose_response.png)
+
+| g | −2 | −1 | −0.5 | 0.5 | **1** | 1.5 | 2 | 3 | 4 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Pooled acc | −4.99 | −1.95 | −0.73 | +1.07 | **+1.86** | +1.95 | +1.27 | −0.25 | −5.04 |
+
+The response is smooth and has the right shape: the opposite of the loop hurts by about as much as the loop helps, and going too far falls off. Six runs with a random change of exactly the same size per token all land between −0.37 and 0.00, and the loop's change taken from a different input lands at −0.03. So on this benchmark the loop is doing something specific, not just shaking the layers.
+
+More sub-steps help slightly: three steps of ⅓ give +2.11 [+1.27, +2.96] for 8 extra calls, four steps of ¼ give +2.20 [+1.30, +3.10] for 12.
 
 ### The loop is not just a smaller step
 
