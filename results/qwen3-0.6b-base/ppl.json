@@ -1,0 +1,9 @@
+{
+ "baseline": {"ppl": 21.110, "delta_nats": 0.0, "ci95_nats": [0.0, 0.0], "windows_better": 0, "windows": 400},
+ "euler__a0.5_k2__L12-15": {"ppl": 21.213, "delta_nats": 0.0049, "ci95_nats": [0.0038, 0.0059], "windows_better": 133, "windows": 400},
+ "heavy__beta0.5__L12-15": {"ppl": 21.391, "delta_nats": 0.0132, "ci95_nats": [0.0120, 0.0145], "windows_better": 46, "windows": 400},
+ "euler__a1.0_k2__L12-15": {"ppl": 24.653, "delta_nats": 0.1552, "ci95_nats": [0.1507, 0.1596], "windows_better": 0, "windows": 400},
+ "scale__a0.5__L12-15": {"ppl": 22.200, "delta_nats": 0.0503, "ci95_nats": [0.0478, 0.0528], "windows_better": 12, "windows": 400},
+ "scale__a0.6__L12-15": {"ppl": 21.726, "delta_nats": 0.0288, "ci95_nats": [0.0268, 0.0308], "windows_better": 31, "windows": 400},
+ "scale__a0.7__L12-15": {"ppl": 21.401, "delta_nats": 0.0137, "ci95_nats": [0.0122, 0.0152], "windows_better": 60, "windows": 400}
+}

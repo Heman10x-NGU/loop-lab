@@ -12,6 +12,7 @@ Interventions (all per layer, "layer-mode" in the paper's words):
   dose    g          L(x) + g*D(x)                    2 calls  D = damped2(x) - L(x)
                                                                g=0 baseline, g=1 damped Euler,
                                                                g=-1 "anti-loop", g=2 extrapolated
+  par / orth         L(x) + part of D                 2 calls  D split into "rescales the step" / "new direction"
   noise   seed       L(x) + eps, |eps| = |D(x)|       (2)      random direction, same size as the loop's change
   shuffle            L(x) + D(other sequence)         (2)      the loop's change from a different input
 """
@@ -103,6 +104,12 @@ def _wrap(forward, spec: dict, state: dict):
             p["n"] += cos.numel()
         if kind == "dose":
             return h + f0 + spec["g"] * d
+        if kind in ("par", "orth"):
+            # Split the loop's change into the part that only rescales the layer's own step (parallel
+            # to F) and the part that points somewhere new (orthogonal to F). Apply one of them.
+            coef = (d.float() * f0.float()).sum(-1, keepdim=True) / f0.float().pow(2).sum(-1, keepdim=True).clamp_min(1e-12)
+            par = (coef * f0.float()).to(d.dtype)
+            return h + f0 + (par if kind == "par" else d - par)
         if kind == "noise":
             eps = torch.randn(d.shape, generator=state["gen"], device=d.device, dtype=torch.float32)
             eps = eps * (d.float().norm(dim=-1, keepdim=True) / eps.norm(dim=-1, keepdim=True))

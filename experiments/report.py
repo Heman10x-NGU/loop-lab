@@ -110,12 +110,13 @@ def figures(summary):
         if len(scale) < 3:
             continue
         fig, ax = plt.subplots(figsize=(7.8, 4.5))
-        curve(ax, scale + [(1.0, zero)], grey, "1 call per layer:  x + a·F(x)      no loop, zero extra compute", "s")
-        loop = [(e["spec"]["a"], e[metric]) for e in pick(arms, "euler", k=2)]
+        curve(ax, scale + [(1.0, zero)], grey, "one step of that length: no loop, zero extra compute", "s")
+        loop = [(2 * e["spec"]["a"], e[metric]) for e in pick(arms, "euler", k=2)]
         if loop:
-            curve(ax, loop, blue, "2 calls per layer:  two steps of size a      the loop (a=0.5 is the tweet)")
+            curve(ax, loop, blue, "two half-length steps: the loop, +4 layer calls (1.0 is the tweet)")
         ax.axhline(0, color="k", lw=0.8)
-        ax.set_xlabel("step size a at layers 12–15")
+        ax.axvline(1, color=grey, lw=0.8, ls=":")
+        ax.set_xlabel("total step length at layers 12–15   (1.0 = what the model was trained with)")
         ax.set_ylabel("accuracy change vs. unmodified model (pp)")
         ax.set_title(f"Qwen3-0.6B · {title} · 3,548 questions", fontsize=10.5)
         ax.legend(frameon=False, fontsize=8.5, loc="lower left")
@@ -186,6 +187,26 @@ def figures(summary):
         ax.legend(frameon=False, fontsize=8.5, loc="lower center")
         fig.tight_layout()
         fig.savefig(out / "layer_atlas.png")
+        plt.close(fig)
+
+    # ---- 4b. self-consistency profile: how much does a layer's update change if you ask it again half a step later?
+    pr = DIR / "probe.json"
+    if pr.exists():
+        probe = json.loads(pr.read_text())
+        x = np.array(sorted(int(k) for k in probe))
+        ratio = np.array([probe[str(i)]["ratio"] for i in x])
+        cos = np.array([probe[str(i)]["cos"] for i in x])
+        fig, (a1, a2) = plt.subplots(2, 1, figsize=(8.6, 5.6), sharex=True)
+        a1.bar(x, ratio, color=[orange if r > 0.5 else blue for r in ratio], width=0.75)
+        a1.set_yscale("log")
+        a1.set_ylabel("|loop's change| / |layer's step|")
+        a1.set_title("How much does each layer's answer change when you ask it again half a step later?", fontsize=10.5)
+        a2.bar(x, cos, color=grey, width=0.75)
+        a2.axhline(0, color="k", lw=0.8)
+        a2.set_ylabel("cosine(loop's change, step)")
+        a2.set_xlabel("layer index   (negative cosine = the second look says 'you went too far')")
+        fig.tight_layout()
+        fig.savefig(out / "self_consistency.png")
         plt.close(fig)
 
     # ---- 5. perplexity on plain prose

@@ -47,6 +47,13 @@ def controls(r):
     r.arm(WINDOW, {"kind": "shuffle"}, "null")
 
 
+def decomp(r):
+    # Which part of the loop's change carries the gain: the rescaling of the step, or the new direction?
+    r.arm(WINDOW, {"kind": "par"}, "decomp")
+    r.arm(WINDOW, {"kind": "orth"}, "decomp")
+    r.arm(WINDOW, {"kind": "scale", "a": 0.95}, "scale")
+
+
 def temp(r):
     # Touch no layer at all: only divide the output logits by T. If this reproduces the gain,
     # the "improvement" is the scoring rule reacting to a change in confidence.
@@ -122,10 +129,10 @@ def ppl(model, tok):
         print(f"[ppl] {name:<28} ppl {out[name]['ppl']:.3f}   d(nats/token) {out[name]['delta_nats']:+.4f} "
               f"[{out[name]['ci95_nats'][0]:+.4f},{out[name]['ci95_nats'][1]:+.4f}]   "
               f"better on {out[name]['windows_better']}/{len(nll)} windows", flush=True)
-    (RESULTS / TAG / "ppl.json").write_text(json.dumps(out, indent=1))
+        (RESULTS / TAG / "ppl.json").write_text(json.dumps(out, indent=1))
 
 
-STAGES = {"reproduce": reproduce, "controls": controls, "temp": temp, "finer": finer,
+STAGES = {"reproduce": reproduce, "controls": controls, "temp": temp, "finer": finer, "decomp": decomp,
           "letters": letters, "layers": layers, "layers1": layers1, "probe": probe}
 
 
