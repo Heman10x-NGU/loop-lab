@@ -1,8 +1,0 @@
-model on cuda:0 as torch.float32
-[reproduce] euler__a0.5_k2__L12-15                   +4 calls  arc_easy: acc +3.33 norm +5.00  (3s)
-[reproduce] heavy__beta0.5__L12-15                   +4 calls  arc_easy: acc +1.67 norm -3.33  (2s)
-[smoke] dose__g1.0__L12-15                       +4 calls  arc_easy: acc +3.33 norm +5.00  (2s)
-[smoke] scale__a1.0__L12-15                      +0 calls  arc_easy: acc +0.00 norm +0.00  (2s)
-[smoke] temp__t1.0                               +0 calls  arc_easy: acc +0.00 norm +0.00  (2s)
-[reproduce] euler__a0.5_k2__L12-15                   +4 calls  arc_easy_letters: acc -5.00 norm -5.00  (4s)
-[reproduce] heavy__beta0.5__L12-15                   +4 calls  arc_easy_letters: acc -1.67 norm -1.67  (2s)
