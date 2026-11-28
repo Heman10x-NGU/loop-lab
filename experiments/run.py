@@ -146,7 +146,8 @@ def ppl(model, tok):
             (WINDOW, {"kind": "euler", "k": 2, "a": 1.0})]
     arms += [(WINDOW, {"kind": "scale", "a": a}) for a in (0.5, 0.6, 0.7, 0.8, 0.9, 1.1, 1.2, 1.35)]
     arms += [(WINDOW, {"kind": "noise", "seed": s}) for s in range(2)]
-    base, out = None, {}
+    path = RESULTS / TAG / "ppl.json"
+    base, out = None, (json.loads(path.read_text()) if path.exists() else {})  # keep ppl_best's entries
     rng = np.random.default_rng(0)
     for layers_, spec in arms:
         with intervene(model, layers_, spec):
@@ -160,7 +161,7 @@ def ppl(model, tok):
         print(f"[ppl] {name:<28} ppl {out[name]['ppl']:.3f}   d(nats/token) {out[name]['delta_nats']:+.4f} "
               f"[{out[name]['ci95_nats'][0]:+.4f},{out[name]['ci95_nats'][1]:+.4f}]   "
               f"better on {out[name]['windows_better']}/{len(nll)} windows", flush=True)
-        (RESULTS / TAG / "ppl.json").write_text(json.dumps(out, indent=1))
+        path.write_text(json.dumps(out, indent=1))
 
 
 STAGES = {"reproduce": reproduce, "controls": controls, "temp": temp, "finer": finer, "decomp": decomp,

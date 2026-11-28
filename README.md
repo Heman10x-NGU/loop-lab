@@ -23,13 +23,13 @@ That is 4 extra layer calls on top of 28. The claim is that accuracy goes up wit
 | # | Question | Answer |
 |---|---|---|
 | 1 | Does the result reproduce? | **Yes.** +1.85 points on ARC-Easy here, +1.77 in the original run. |
-| 2 | Is the loop needed to get a gain this size? | **No.** Shrinking the same four layers' step to 0.7×, with one call and zero extra compute, gives +1.32 points pooled against the loop's +1.86, and all of the length-normalised gain. It gets there by a different route: only about a quarter of the loop's own gain comes from rescaling the step. |
-| 3 | Is it noise, or just a change in output confidence? | **No.** A random change of the same size does nothing, the opposite of the loop hurts, and rescaling the output logits (temperature) changes nothing. |
+| 2 | Is the loop needed to get a gain this size? | **Mostly not.** Shrinking the same four layers' step to 0.7×, with one call and zero extra compute, gives +1.32 points pooled against the loop's +1.86, and nearly all of the length-normalised gain (+2.09 against +2.17). At these four layers the loop stays ahead of every step size tried, by half a point or more, and it gets there by a different route: only about a fifth of its gain comes from rescaling the step. |
+| 3 | Is it noise, or just a change in output confidence? | **No.** A random change of the same size does nothing, the opposite of the loop hurts, and no rescaling of the output logits (temperature) reproduces the gain. |
 | 4 | Does it survive a better-posed question? | **No.** With the options listed and a one-letter answer, the baseline jumps from 65% to 81%, and the loop adds +0.20 [−0.76, +1.13]. The step-size shrink now *hurts*. |
 | 5 | Is the model a better language model? | **No.** On plain prose the loop makes it slightly worse (perplexity 21.11 → 21.21). |
 | 6 | Where can you loop at all? | Anywhere except the two ends. Looping a window that touches layer 0 or layer 27 loses 23–27 points. The best window is 7–10 (+3.16), not the 12–15 everyone uses, and it fails checks 4 and 5 the same way. |
 
-**In plain words:** on this model the loop is real but narrow. It moves the score when answers are graded as free text, where a free step-size change moves it by a similar amount. It does not show up when the question is asked properly, and it does not make the model better at language in general. Listing the options in the prompt is worth about eight times more than the loop.
+**In plain words:** on this model the loop is real but narrow. It moves the score when answers are graded as free text, where a free step-size change gets most of the same gain. It does not show up when the question is asked properly, and it does not make the model better at language in general. Listing the options in the prompt is worth about eleven times more than the loop (pooled, +20.7 points against +1.86).
 
 All numbers are changes against the unmodified model on the same questions, with 95% paired bootstrap intervals. "Pooled" means ARC-Easy and ARC-Challenge together, 3,548 questions.
 
@@ -56,15 +56,19 @@ The damped loop's gain is statistically solid on raw accuracy: on ARC-Easy it fi
 | Intervention at layers 12–15 | Extra layer calls | Pooled acc | Pooled acc_norm |
 |---|---:|---:|---:|
 | Damped loop (the tweet) | 4 | **+1.86** [+1.10, +2.62] | +2.17 [+1.44, +2.90] |
+| Step × 0.5, no loop | 0 | +0.03 [−1.04, +1.07] | +0.90 [−0.17, +1.95] |
+| Step × 0.6, no loop | 0 | +0.82 [−0.17, +1.78] | +1.86 [+0.87, +2.85] |
 | Step × 0.7, no loop | **0** | **+1.32** [+0.48, +2.20] | +2.09 [+1.21, +2.96] |
 | Step × 0.8, no loop | 0 | +0.85 [+0.11, +1.58] | +2.06 [+1.30, +2.85] |
-| Step × 0.9, no loop | 0 | +0.59 [+0.09, +1.10] | +1.13 [+0.56, +1.69] |
+| Step × 0.9, no loop | 0 | +0.59 [+0.08, +1.10] | +1.13 [+0.56, +1.69] |
 | Step × 1.1, no loop | 0 | −0.34 [−0.79, +0.11] | −0.54 [−1.01, −0.06] |
 | Step × 1.2, no loop | 0 | −0.54 [−1.24, +0.17] | −1.27 [−1.97, −0.59] |
 | Step × 1.5, no loop | 0 | −1.92 [−2.93, −0.93] | −2.90 [−3.92, −1.92] |
 | Output temperature only, best of 10 | 0 | +0.28 [−0.23, +0.79] | +0.31 [−0.25, +0.87] |
 
-The response to step size is smooth and one-directional: smaller steps help this benchmark, larger steps hurt it. Head to head on the same questions, the loop beats step × 0.7 by +0.55 points on ARC-Easy (p = 0.29) and +0.51 on ARC-Challenge (p = 0.53). That difference is not distinguishable from zero with 3,548 questions.
+The response to step size is smooth. Steps above 1.0 hurt this benchmark. Steps below 1.0 help, most at about 0.7, and below that the gain fades again.
+
+Head to head on the same questions, the loop beats step × 0.7 by +0.55 points on ARC-Easy (p = 0.29) and +0.51 on ARC-Challenge (p = 0.53). That difference is not distinguishable from zero with 3,548 questions. Against the neighbouring step sizes the loop's lead is clearer: +0.93 on ARC-Easy over × 0.75 (p = 0.04), and +0.93 and +1.19 over × 0.8 (p < 0.05 on both sets). So at these layers the loop is never behind a plain step-size change, and the best step size, which was picked after seeing the results, comes close to it.
 
 This also explains why the heavy-ball variant does nothing: its two calls add up to a total step of 1.25, and steps above 1.0 hurt.
 
@@ -87,7 +91,7 @@ Take what the loop changes at each layer and apply `g` times it. `g = 0` is the 
 
 | g | −2 | −1 | −0.5 | 0.5 | **1** | 1.5 | 2 | 3 | 4 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Pooled acc | −4.99 | −1.95 | −0.73 | +1.07 | **+1.86** | +1.95 | +1.27 | −0.25 | −5.04 |
+| Pooled acc | −4.99 | −1.94 | −0.73 | +1.07 | **+1.86** | +1.94 | +1.27 | −0.25 | −5.05 |
 
 The response is smooth and has the right shape: the opposite of the loop hurts by about as much as the loop helps, and going too far falls off. Six runs with a random change of exactly the same size per token all land between −0.37 and 0.00, and the loop's change taken from a different input lands at −0.03. So on this benchmark the loop is doing something specific, not just shaking the layers.
 
@@ -119,7 +123,7 @@ Second format: list the options, answer with one letter. Every answer is a singl
 | Baseline | **81.27** | **63.40** | |
 | Damped loop | +0.46 | −0.34 | +0.20 [−0.76, +1.13] |
 | Heavy-ball loop | +0.17 | 0.00 | +0.11 [−0.73, +0.93] |
-| Step × 0.9 | +0.46 | −1.37 | −0.14 [−0.70, +0.40] |
+| Step × 0.9 | +0.46 | −1.37 | −0.14 [−0.70, +0.39] |
 | Step × 0.8 | −0.04 | −1.96 | −0.68 [−1.49, +0.14] |
 | Step × 0.7 | −1.52 | −3.84 | **−2.28** [−3.30, −1.30] |
 | Step × 1.2 | −2.40 | −0.34 | −1.72 [−2.54, −0.90] |
@@ -145,7 +149,7 @@ WikiText-2 test, 400 windows of 256 tokens. Lower is better.
 
 ![Perplexity](figures/perplexity.png)
 
-The paper reports slightly improved perplexity on 4B models. On 0.6B it gets slightly worse, by about as much as a random change of the same size. Plain prose is predicted best at the step size the model was trained with.
+The paper reports slightly improved perplexity on 4B models, measured on LAMBADA. On 0.6B, measured on WikiText-2, it gets slightly worse, by about as much as a random change of the same size. Plain prose is predicted best at the step size the model was trained with.
 
 ## 5. What each layer does when you ask it twice
 
@@ -179,20 +183,20 @@ The loop and the free step-size change, at each of the 25 positions in the stack
 
 - **The ends are off limits.** This matches the probe in section 5: the two layers that disagree with themselves most are the two whose windows collapse.
 - **The middle is broad.** The loop is positive at 22 of the 23 windows that avoid the ends. The usual 12–15 is not the best one.
-- **The two interventions part ways in the upper half.** From layer 14 up, the step-size change does nothing or hurts while the loop keeps a small gain.
+- **The two interventions part ways in the upper half.** For windows starting at layers 16 to 20, the step-size change gives nothing (−1.04 to +0.25) while the loop keeps about one point (+0.87 to +1.30).
 
-The best window was picked from 25, so it needs its own check. Layers 7–10, which give +3.16 on text-scored ARC (+2.96 and +3.36 on the two halves of the questions):
+The best window was picked from 25, so it needs its own check. Layers 7–10, which give +3.16 on text-scored ARC (+2.95 and +3.36 on the two halves of the questions):
 
 | Check on the best window (7–10) | Result |
 |---|---:|
 | Single-token answers, pooled | −0.76 [−1.75, +0.20] |
 | Plain prose, perplexity | 21.11 → 21.56 |
 
-Same pattern as 12–15, and stronger: the window with the largest gain on text-scored answers is the one that costs the most on plain prose.
+Same pattern as 12–15, and stronger: the larger gain on text-scored answers comes with a larger cost on plain prose (+0.021 nats per token against +0.005).
 
 ## What is and is not established
 
-- One model (Qwen3-0.6B-Base), one benchmark family (ARC), one layer window. The paper itself says models below about 1.7B are a weak regime for looping, and it reports its larger gains on 4B models. None of this has been checked on larger models here.
+- One model (Qwen3-0.6B-Base) and one benchmark family (ARC). Most of the controls were run at one window, 12–15. The paper itself says models below about 1.7B are a weak regime for looping, and it reports its larger gains on 4B models. None of this has been checked on larger models here.
 - Step × 0.7 was the best of several step sizes, chosen after seeing results. The claim rests on the smooth trend, not on that one point.
 - The loop's gain on text-scored ARC is statistically real. The finding is about what it means, not whether it exists.
 - Float32 instead of bfloat16, because the GTX 1660 Ti has no native bfloat16.
@@ -204,15 +208,32 @@ Same pattern as 12–15, and stronger: the window with the largest gain on text-
 ```sh
 pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124
 pip install -r requirements.txt
+```
 
+The model is `Qwen/Qwen3-0.6B-Base`. It is downloaded from Hugging Face on first run, about 1.2 GB. The repo ships no weights, because none are changed.
+
+**Try it on one question.**
+
+```sh
+python demo.py
+python demo.py "Which gas do plants take in to make sugar?" "oxygen" "carbon dioxide" "nitrogen"
+```
+
+It prints each option's log-likelihood, scored the way `lm-eval` scores ARC, under four settings: the unmodified model, the damped loop at layers 12–15, step × 0.7 at layers 12–15, and the damped loop at layers 7–10. Then the unmodified model and the loop at 12–15 each write about 40 tokens. It takes under a minute on a 6 GB GPU.
+
+**The experiments.**
+
+```sh
 python experiments/run.py smoke                  # 1 minute, 60 questions
-python experiments/run.py reproduce controls decomp  # the tweet, then loop versus step size versus noise
+python experiments/run.py reproduce controls decomp finer  # the tweet, then loop versus step size versus noise
 python experiments/run.py temp letters ppl probe # the four checks above
 python experiments/run.py layers letters_best ppl_best  # every window of four layers, then the best one re-checked
 python experiments/report.py                     # tables, results/*/summary.json, figures/
 ```
 
-Every configuration's per-choice log-likelihoods are saved under `results/`, so any number here can be recomputed without a GPU.
+Python 3.10 or newer.
+
+Every configuration's per-choice log-likelihoods are saved under `results/`, so any number here can be recomputed without a GPU. The experiment commands reuse those saved results. To recompute everything from scratch, move `results/qwen3-0.6b-base/` aside first.
 
 To add an intervention, add a branch to `_wrap` in [`looplab/core.py`](looplab/core.py). It receives the layer's input `h` and a function `field(h)` that returns the layer's update.
 
